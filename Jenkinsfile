@@ -9,6 +9,7 @@ pipeline {
 
     environment {
         DOCKERHUB_NAMESPACE = 'balreetttaggar'
+        KUBECONFIG = '/var/lib/jenkins/.kube/config'
     }
 
     stages {
@@ -16,6 +17,7 @@ pipeline {
         stage('Checkout') {
             steps {
                 checkout scm
+
                 script {
                     env.IMAGE_TAG = sh(
                         script: 'git rev-parse --short=12 HEAD',
@@ -62,14 +64,51 @@ pipeline {
                 }
             }
         }
+
+        stage('Deploy to Kubernetes') {
+            steps {
+                sh '''
+                    set -eu
+
+                    echo "Deploying Fundoo images with tag: $IMAGE_TAG"
+
+                    kubectl set image deployment/user-deployment \
+                        user-api=$DOCKERHUB_NAMESPACE/fundoo-user:$IMAGE_TAG
+
+                    kubectl set image deployment/notes-deployment \
+                        notes-api=$DOCKERHUB_NAMESPACE/fundoo-notes:$IMAGE_TAG
+
+                    kubectl set image deployment/notification-deployment \
+                        notification-api=$DOCKERHUB_NAMESPACE/fundoo-notification:$IMAGE_TAG
+
+                    echo "Waiting for User API rollout..."
+                    kubectl rollout status deployment/user-deployment --timeout=180s
+
+                    echo "Waiting for Notes API rollout..."
+                    kubectl rollout status deployment/notes-deployment --timeout=180s
+
+                    echo "Waiting for Notification API rollout..."
+                    kubectl rollout status deployment/notification-deployment --timeout=180s
+
+                    echo "Verifying deployed images..."
+
+                    kubectl get deployments \
+                        user-deployment \
+                        notes-deployment \
+                        notification-deployment \
+                        -o wide
+                '''
+            }
+        }
     }
 
     post {
         success {
-            echo 'All three Fundoo images built and pushed successfully!'
+            echo 'SUCCESS: All three Fundoo images built, pushed and deployed!'
         }
+
         failure {
-            echo 'Pipeline failed. Check the console output.'
+            echo 'PIPELINE FAILED: Check the Jenkins console output.'
         }
     }
 }
