@@ -1,0 +1,16 @@
+﻿.git
+.gitignore
+.vs/
+**/bin/
+**/obj/
+**/TestResults/
+.vscode/
+.idea/
+*.user
+*.suo
+*.log
+.env
+.env.*
+*.pfx
+*.key
+*.pem
