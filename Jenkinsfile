@@ -71,7 +71,14 @@ pipeline {
                     set -eu
 
                     echo "Deploying Fundoo images with tag: $IMAGE_TAG"
+                    kubectl set env deployment/user-deployment \
+                        Kafka__BootstrapServers=kafka-service:9092 \
+                        Kafka__Topic=fundoo.notifications
 
+                    kubectl set env deployment/notification-deployment \
+                        Kafka__BootstrapServers=kafka-service:9092 \
+                        Kafka__GroupId=fundoo-notification-service \
+                        Kafka__Topic=fundoo.notifications
                     kubectl set image deployment/user-deployment \
                         user-api=$DOCKERHUB_NAMESPACE/fundoo-user:$IMAGE_TAG
 
@@ -102,7 +109,7 @@ pipeline {
         }
     }
 
-    post {
+    post {-
         success {
             echo 'SUCCESS: All three Fundoo images built, pushed and deployed!'
         }
