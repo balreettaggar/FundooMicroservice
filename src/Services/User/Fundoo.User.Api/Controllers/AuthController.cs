@@ -200,7 +200,7 @@ namespace Fundoo.User.Api.Controllers
         {
             var properties = new AuthenticationProperties
             {
-                RedirectUri = Url.Action(nameof(GoogleComplete), "Auth")
+                RedirectUri = "/api/auth/google-complete"
             };
 
             return Challenge(properties, "GoogleOIDC");

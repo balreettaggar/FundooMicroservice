@@ -6,11 +6,18 @@ using System.Net;
 using Fundoo.Observability;
 using Microsoft.AspNetCore.Authentication.Cookies;
 using Microsoft.AspNetCore.Authentication.OpenIdConnect;
+
 using Confluent.Kafka;
 using Fundoo.User.Api.Kafka;
 using Fundoo.User.Api.Services;
-
+using Microsoft.AspNetCore.DataProtection;
+using System.IO;
 var builder = WebApplication.CreateBuilder(args);
+builder.Services
+    .AddDataProtection()
+    .PersistKeysToFileSystem(
+        new DirectoryInfo("/app/keys"))
+    .SetApplicationName("Fundoo");
 
 // Register controllers and API documentation.
 builder.Services.AddControllers();
@@ -71,6 +78,7 @@ builder.Host.UseSerilog((context, _, loggerConfiguration) =>
 builder.Services.AddExceptionHandler<GlobalExceptionHandler>();
 builder.Services.AddProblemDetails();
 
+
 const string ExternalCookieScheme = "ExternalCookie";
 const string GoogleOidcScheme = "GoogleOIDC";
 
@@ -88,12 +96,22 @@ builder.Services
     {
         options.SignInScheme = ExternalCookieScheme;
         options.Authority = "https://accounts.google.com";
-        options.ClientId = builder.Configuration["Authentication:Google:ClientId"]
+
+        options.ClientId =
+            builder.Configuration["Authentication:Google:ClientId"]
             ?? throw new InvalidOperationException("Google ClientId is missing.");
-        options.ClientSecret = builder.Configuration["Authentication:Google:ClientSecret"]
+
+        options.ClientSecret =
+            builder.Configuration["Authentication:Google:ClientSecret"]
             ?? throw new InvalidOperationException("Google ClientSecret is missing.");
 
         options.CallbackPath = "/signin-oidc";
+
+        options.CorrelationCookie.SameSite = SameSiteMode.None;
+        options.CorrelationCookie.SecurePolicy = CookieSecurePolicy.Always;
+
+        options.NonceCookie.SameSite = SameSiteMode.None;
+        options.NonceCookie.SecurePolicy = CookieSecurePolicy.Always;
         options.ResponseType = "code";
         options.UsePkce = true;
         options.SaveTokens = false;
@@ -103,6 +121,13 @@ builder.Services
         options.Scope.Add("openid");
         options.Scope.Add("profile");
         options.Scope.Add("email");
+
+        options.Events.OnRedirectToIdentityProvider = context =>
+        {
+            context.ProtocolMessage.RedirectUri =
+		"https://monitor-july-battle-argue.trycloudflare.com/signin-oidc";
+            return Task.CompletedTask;
+        };
     });
 
 builder.Services.AddAuthorization();
@@ -135,8 +160,9 @@ app.UseMiddleware<CorrelationIdMiddleware>();
 app.UseExceptionHandler();
 app.UseSerilogRequestLogging();
 
-var swaggerEnabled = app.Environment.IsDevelopment() || builder.Configuration.GetValue<bool>("Swagger:Enabled");
-
+var swaggerEnabled =
+    app.Environment.IsDevelopment() ||
+    builder.Configuration.GetValue<bool>("Swagger:Enabled");
 if (swaggerEnabled)
 {
     app.UseSwagger();
