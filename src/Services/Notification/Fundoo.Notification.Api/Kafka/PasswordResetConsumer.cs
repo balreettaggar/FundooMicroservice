@@ -24,6 +24,9 @@ public class PasswordResetConsumer : BackgroundService
     protected override async Task ExecuteAsync(
         CancellationToken stoppingToken)
     {
+
+        await Task.Yield();
+
         var config = new ConsumerConfig
         {
             BootstrapServers =
