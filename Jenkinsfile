@@ -109,7 +109,7 @@ pipeline {
         }
     }
 
-    post {-
+    post {
         success {
             echo 'SUCCESS: All three Fundoo images built, pushed and deployed!'
         }
